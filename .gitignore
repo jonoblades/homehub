@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Runtime
+*.log
+*.sqlite
+*.sqlite3
+
+# Editor
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
