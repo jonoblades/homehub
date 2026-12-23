@@ -131,6 +131,101 @@ app-shell {
   font-size: var(--font-lg);
 }
 
+.widget--clock time {
+  overflow-wrap: anywhere;
+}
+
+.clock-time,
+.clock-date {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+.clock-time {
+  font-size: var(--font-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-widget {
+  overflow-wrap: anywhere;
+}
+
+.weather-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.weather-current strong {
+  font-size: var(--font-xl);
+}
+
+.weather-widget h3 {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-md);
+}
+
+.weather-forecast {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weather-forecast li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.weather-forecast time {
+  font-weight: 600;
+}
+
+.weather-daylight {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.news-widget {
+  overflow-wrap: anywhere;
+}
+
+.news-feed {
+  margin-top: var(--space-4);
+}
+
+.news-feed h3 {
+  margin: 0;
+  font-size: var(--font-md);
+}
+
+.news-headlines {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.news-headlines .widget-updated {
+  display: block;
+}
+
+weather-settings-form .management-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+weather-settings-form [data-weather-status]:empty {
+  display: none;
+}
+
 .status-label {
   border-radius: 999px;
   padding: 0.15rem 0.55rem;
@@ -172,6 +267,10 @@ app-shell {
   display: grid;
   grid-template-columns: minmax(8rem, auto) minmax(0, 1fr);
   gap: var(--space-3);
+}
+
+.weather-details > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .network-details dt {

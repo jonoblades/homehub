@@ -17,7 +17,7 @@ def api(tmp_path):
     repository = NetworkRepository(database)
     now = datetime(2026, 12, 23, 13, 0, tzinfo=timezone.utc)
     service = NetworkService(repository, clock=lambda: now)
-    return create_app(network_service=service).test_client(), repository
+    return create_app(network_service=service, database=database).test_client(), repository
 
 
 def add_target(repository, **changes):

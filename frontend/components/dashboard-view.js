@@ -3,9 +3,12 @@ import { widgetRegistry } from "../core/widget-registry.js";
 class DashboardView extends HTMLElement {
   connectedCallback() {
     const definitions = [
+      { type: "clock" },
+      { type: "weather" },
       { type: "system" },
       { type: "internet-status" },
       { type: "network-devices" },
+      { type: "news" },
     ];
     if (definitions.length === 0) {
       this.innerHTML = '<section class="empty-state"><h1>Dashboard</h1><p>No widgets are configured.</p></section>';
@@ -38,7 +41,10 @@ class SystemView extends HTMLElement {
 
 class SettingsView extends HTMLElement {
   connectedCallback() {
-    this.innerHTML = `<network-device-manager></network-device-manager>`;
+    this.innerHTML = `
+      <network-device-manager></network-device-manager>
+      <weather-settings-form></weather-settings-form>
+    `;
   }
 }
 

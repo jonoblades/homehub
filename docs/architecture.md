@@ -6,7 +6,7 @@ The backend exposes JSON APIs and serves the browser application. It is split in
 
 - `app/api/`: Flask blueprints for HTTP routes.
 - `app/services/`: response construction and provider error isolation.
-- `app/providers/`: Linux system data collection.
+- `app/providers/`: Linux system data collection and the external provider contract.
 
 The frontend is served without a build step. It uses ES modules and native custom elements:
 
@@ -47,7 +47,7 @@ widgetRegistry.register({
 
 The dashboard uses a static list of widget types. Unknown types are rendered as a recoverable error. The custom element must be loaded before it is used. A future widget should extend `BaseWidget`, use a service for data access and be registered independently.
 
-The default dashboard contains System Status, Internet Status and Network Devices widgets. The network widgets use `NetworkService` and the shared API client to read cached backend observations; they never run checks or trigger MAC discovery. They poll independently every 60 seconds. Each widget cancels its request and timer when disconnected, so route changes do not leave background polling behind. A failed refresh is shown as an error, and previously retrieved observations are explicitly labelled as stale.
+The default dashboard contains Date and Time, Weather, System Status, Internet Status, Network Devices and News widgets. The network widgets use `NetworkService` and the shared API client to read cached backend observations; they never run checks or trigger MAC discovery. They poll independently every 60 seconds. Each widget cancels its request and timer when disconnected, so route changes do not leave background polling behind. A failed refresh is shown as an error, and previously retrieved observations are explicitly labelled as stale.
 
 ## Routing
 
@@ -181,3 +181,75 @@ SIGINT and SIGTERM request a clean stop after any in-flight bounded check comple
 ### SQLite operation rules
 
 The database uses SQLite foreign keys, a 5-second busy timeout and the `DELETE` journal mode. DELETE journaling avoids WAL side files on the target filesystem and uses short transactions; migrations and repository writes use bounded, explicit transactions. The database file is a runtime artifact and is not committed.
+
+## Household information provider cache (0.3 Phase A)
+
+An external provider supplies a stable `provider_id`, a `cache_key` identifying one resource/configuration, and a `RefreshPolicy`. Its `fetch(fetch_http)` method requests one resource using the supplied policy-bound transport; `normalise(response)` converts the body into a JSON object or array without making further requests. Providers report expected failures with `ProviderError` and a static machine-readable code, never a URL, response body or credential. Provider-specific validation, parsing, usage terms and attribution belong to each integration, not the Flask routes.
+
+Migration 005 adds `provider_cache` to the existing SQLite database. It stores one row per `(provider_id, cache_key)`, with `payload_json`, `last_success_at`, `last_attempt_at`, `expires_at`, `last_error` and an internal consecutive `failure_count`. A completed attempt writes one atomic upsert. A failure only updates attempt and error metadata, leaving the last good payload and its expiry intact; success replaces the payload and resets backoff. No SQLite connection or transaction stays open during upstream I/O. There is no raw response history.
+
+`ProviderCacheRepository.get_snapshot()` is the read-only JSON contract for future Flask GETs:
+
+```json
+{
+  "providerId": "example",
+  "cacheKey": "default",
+  "state": "unavailable",
+  "payload": null,
+  "lastSuccessAt": null,
+  "lastAttemptAt": null,
+  "expiresAt": null,
+  "lastError": null
+}
+```
+
+- `fresh`: the last usable payload is still within its TTL. `stale`: a usable payload exists but the TTL has expired (including at the exact expiry timestamp). `unavailable`: no usable payload exists; a failed first attempt still exposes `lastAttemptAt` and `lastError`. An empty object or array can be a valid payload.
+- All timestamps are UTC ISO 8601 strings ending in `Z`. `lastAttemptAt` records when the last completed attempt started. `lastSuccessAt` is its successful completion time and `expiresAt` is that time plus the TTL. Localise for display in the browser.
+- `ProviderRefresher.refresh_if_due()` is a serial, one-shot operation for the independent monitor worker, not a scheduler. On success it waits until expiry; on failure it retries at twice the normal interval after the last attempt started, doubling again for each consecutive failure up to 24 hours. Persisted metadata prevents a restart from bypassing backoff. Expected failures are logged by provider ID and error code; unexpected code or database failures propagate to the caller.
+- Weather and RSS default to 30 minutes and rugby to 6 hours. Provider intervals can be set from 5 minutes to 24 hours. The HTTP transport makes one GET without redirects, sets a 5-second default deadline (configurable from 1 to 10 seconds, including DNS and body reads) and bounds bodies to at most 256 KiB (configurable downwards). Normalised JSON is independently capped at 256 KiB. HTTP 429 maps to `rate_limited` and uses the same bounded backoff. The transport is for trusted provider URLs; provider-specific URL and destination checks are required before accepting configurable feed URLs.
+
+Phase A registers no live providers, jobs, routes or widgets. Future Flask GETs must read snapshots only; Phase H registers jobs in the existing worker. The isolated backend tests cover miss/hit/expiry, failure and recovery, restart backoff, provider/key isolation, migration reruns, and response size and timeout boundaries without live upstream requests.
+
+## Weather provider verification (0.3 Phase C)
+
+Verified on 2026-12-23 against the Open-Meteo [forecast API documentation](https://open-meteo.com/en/docs), [terms](https://open-meteo.com/en/terms), [pricing](https://open-meteo.com/en/pricing), and [licence](https://open-meteo.com/en/licence). A live documentation probe using public Tokyo coordinates confirmed the JSON response fields and units; automated tests do not depend on upstream access.
+
+- Use `https://api.open-meteo.com/v1/forecast` for non-commercial household use, without a key. The free service lists limits of 600 calls/minute, 5,000/hour, 10,000/day, and 300,000/month, with no uptime guarantee. Commercial use requires a separate subscription and customer endpoint; it is not configured by HomeHub.
+- Send one location and request three daily periods (today and the next two days). Request current `temperature_2m`, `weather_code`, `wind_speed_10m`, and `precipitation`; daily `temperature_2m_max`, `temperature_2m_min`, `weather_code`, and `precipitation_sum`. At the default 30-minute interval this is nominally 48 requests/day per installation, with backoff after failures.
+- Provide the configured IANA time zone (required for daily data). Request `timeformat=unixtime` so current model data has an unambiguous UTC timestamp. Use the response's `utc_offset_seconds` to reconstruct the provider's daily calendar dates, since Open-Meteo uses the request-time offset for daily boundaries across the response, even across a daylight-saving transition.
+- The weather data is CC BY 4.0. Wherever it is displayed, link to [Open-Meteo](https://open-meteo.com/) alongside the data, link to the [licence](https://creativecommons.org/licenses/by/4.0/), and identify HomeHub's changes (field selection, time formatting and code-to-description mapping). Current conditions are model data, not a local sensor reading. The service receives the configured coordinates, not the location label.
+
+### Weather settings and cache contract
+
+Migration 006 adds a singleton `weather_settings` row. Without an override, HomeHub uses Cumbernauld, Glasgow, UK (`55.9457`, `-3.9925`, `Europe/London`, Celsius). `isDefault` identifies the built-in coordinates; HomeHub does not geolocate the device. Partial updates to `displayName`, `latitude`, `longitude`, `timeZone`, and `temperatureUnit` are accepted by `PATCH /api/weather/settings`. Invalid settings return `400` with field errors. Like device management, this development-only write is restricted to loopback clients (`403` elsewhere) and is not a substitute for authentication or safe reverse-proxy configuration. The time zone must be in the host IANA time-zone database. The settings write does not fetch weather or modify cached data.
+
+To run a due refresh, read `WeatherSettingsRepository.get_settings()`, construct an `OpenMeteoProvider` with that snapshot, and pass it to `ProviderRefresher.refresh_if_due()`. The provider uses the existing bounded HTTP transport and updates the single `open-meteo` / `forecast` cache row. Settings changes take effect on the next due refresh, without bypassing TTL/backoff or growing the cache. The successful payload includes the settings used for that fetch in `location`; readers must check it before presenting results for newly configured coordinates, time zone or units. A concurrent settings change does not relabel an in-flight result.
+
+The payload contains `current` (`observedAt` in UTC, `temperature`, `weatherCode`, `description`, `windSpeed`, `precipitation`) and `forecast` (up to three dated entries with `date` as `YYYY-MM-DD`, `temperatureMax`, `temperatureMin`, `weatherCode`, `description`, `precipitation`). A missing field is `null`; without usable daily date metadata there are no forecast entries. `units` gives `celsius` or `fahrenheit`, `km/h`, and `mm`; `source` provides attribution, licence, and change information. An unusable response is recorded as a refresh failure, leaving any last successful payload intact. Current model time is separate from the cache's `lastSuccessAt` and `expiresAt`.
+
+Phase C adds the settings write only. Cached-weather and settings reads plus the widget belong to Phase D; worker registration remains Phase H.
+
+## Cached weather API and widget (0.3 Phase D)
+
+- `GET /api/weather` returns `current` and `forecast` together from one cached payload so the widget needs only one request per poll. `GET /api/weather/current` and `GET /api/weather/forecast` return the same metadata with only the requested section. `GET /api/weather/settings` returns the configured location and units. The existing localhost-only `PATCH /api/weather/settings` is used by the Settings form.
+- Weather reads return `200` with the configured `location`, `state`, `isStale`, `reason`, `units`, `source`, `fetchedAt`, `expiresAt`, `lastAttemptAt`, and `lastError`. Missing data is `unavailable`, with `current: null` and an empty `forecast` where applicable. `reason` distinguishes `not_fetched`, `refresh_failed`, and `settings_changed`; it is `null` for usable data. Cached data is stale at expiry, including after an upstream failure.
+- If cached coordinates, time zone or temperature units differ from the current settings, the API reports `settings_changed` and hides the old data and its metadata. It leaves the SQLite row and its backoff intact. A display-name-only edit can be reflected immediately because it does not change the requested forecast.
+- The Weather widget polls the HomeHub cache every 60 seconds through the shared API client, cancels requests and polling on disconnect, and retains last-retrieved data if the browser cannot reach Flask. Its retry action reads the cache only. Forecast dates are rendered as location calendar dates without shifting them into the browser's time zone.
+- No request handler or widget triggers Open-Meteo. The dashboard can display populated cache data now; automatic weather refresh remains disabled until Phase H registers the job with the existing worker.
+
+## Sunrise and sunset (0.3 Phase E)
+
+The existing Open-Meteo forecast request includes `sunrise` and `sunset` as daily fields. Verified on 2026-12-23 with the [forecast API](https://open-meteo.com/en/docs#daily_parameter_definition) for Tokyo and Longyearbyen, and with recorded [historical API](https://open-meteo.com/en/docs/historical-weather-api) responses spanning London's spring DST change and Longyearbyen's midnight sun. The historical endpoint is used for verification only. The runtime still makes one request per due refresh.
+
+Each forecast entry adds nullable `sunriseAt` and `sunsetAt` as UTC ISO 8601 instants. The provider's fixed offset is used only to recover its daily calendar date, not to adjust solar instants. A solar value must belong to that date in the configured IANA time zone. Missing or invalid values and Open-Meteo's daily-boundary placeholders for polar day/night become `null`. The widget formats each event in the configured time zone at that instant, so DST applies independently to each day. Older cached entries without the new fields display **Unavailable** until a successful refresh; no migration is needed.
+
+## RSS and Atom headlines (0.3 Phase F)
+
+`HOMEHUB_NEWS_FEEDS` is an operator-controlled JSON array with up to three feed objects. Each has a `name` and `url` and may include `attribution` and an HTTPS `licenseUrl`. No sources are configured by default. A feed requires a public DNS hostname and HTTP or HTTPS on its standard port, with no embedded credentials. Prefer HTTPS and do not enter private or token-bearing feed URLs. Invalid configuration reports a startup error instead of silently disabling feeds.
+
+The [Environment Agency Atom feed](https://www.gov.uk/government/organisations/environment-agency.atom) is a verified opt-in example. The [GOV.UK terms](https://www.gov.uk/help/terms-conditions#using-govuk-content) permit syndicated use of applicable [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) content with attribution. Check publisher-specific terms, exceptions, and polling limits before adding feeds. HomeHub stores headlines, not article text, summaries, images or enclosures.
+
+- Refreshes use the existing bounded subprocess transport (5 seconds, up to 256 KiB) and 30-minute RSS policy, with persisted failure backoff. For feeds, the subprocess refuses redirects and ignores proxy environment variables. It resolves the configured hostname once per connection, rejects responses containing any non-public address, and connects to the validated numeric socket address while retaining the original hostname for HTTPS certificate verification. Public-only connection policy is not a substitute for deployment-level network egress controls.
+- The parser accepts RSS 2.0, RSS 1.0 and Atom. It rejects DTDs and malformed XML, stores up to eight distinct headlines per feed, and preserves only safe absolute HTTPS article links. An item without a suitable link remains plain text. Publication and update times are UTC or `null`; an Atom update time is not presented as a publication time. A well-formed, empty feed is a successful refresh; a malformed response never replaces last-good data.
+- `load_news_feeds()` returns the configured feeds for both Flask and future worker integration. `RssProvider(feed)` uses a per-URL cache key under provider `rss`; a different URL starts with no cache. `GET /api/news` returns `feeds` in configured order, each with its `name`, `attribution`, `licenseUrl`, `state`, `items`, `fetchedAt`, `expiresAt`, `lastAttemptAt`, and `lastError`. Each item has `title`, `url`, `publishedAt`, and `updatedAt`. The widget uses text nodes for all untrusted headlines and polls the local endpoint every two minutes. It labels stale feeds and distinguishes unavailable and empty feeds.
+- Flask never refreshes a feed. Automatic feed registration remains Phase H. The cache and worker-ready provider can be exercised independently without any Flask request triggering external traffic.

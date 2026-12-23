@@ -6,8 +6,12 @@ from datetime import datetime, timezone
 DEFAULT_BUSY_TIMEOUT_MS = 5000
 
 
-def utc_timestamp():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+def utc_timestamp(value=None):
+    if value is None:
+        value = datetime.now(timezone.utc)
+    if value.utcoffset() is None:
+        raise ValueError("UTC timestamps require a timezone-aware datetime")
+    return value.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 class Database:

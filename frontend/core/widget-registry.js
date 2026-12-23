@@ -25,6 +25,20 @@ class WidgetRegistry {
 export const widgetRegistry = new WidgetRegistry();
 
 widgetRegistry.register({
+  type: "clock",
+  element: "clock-widget",
+  title: "Date and Time",
+  defaultSize: "medium",
+});
+
+widgetRegistry.register({
+  type: "weather",
+  element: "weather-widget",
+  title: "Weather",
+  defaultSize: "medium",
+});
+
+widgetRegistry.register({
   type: "system",
   element: "system-widget",
   title: "System Status",
@@ -43,4 +57,11 @@ widgetRegistry.register({
   element: "network-devices-widget",
   title: "Network Devices",
   defaultSize: "large",
+});
+
+widgetRegistry.register({
+  type: "news",
+  element: "news-widget",
+  title: "News",
+  defaultSize: "medium",
 });

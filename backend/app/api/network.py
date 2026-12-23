@@ -1,8 +1,8 @@
-import ipaddress
 import sqlite3
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
+from app.api.request_helpers import is_local_request, json_object
 from app.services.network_service import NetworkValidationError
 
 
@@ -26,9 +26,9 @@ def create_network_blueprint(network_service):
 
     @blueprint.post("/api/network/devices")
     def create_network_device():
-        if not _is_local_request():
+        if not is_local_request():
             return _local_only_error()
-        payload = _json_object()
+        payload = json_object()
         if payload[1] is not None:
             return payload[1]
         try:
@@ -41,9 +41,9 @@ def create_network_blueprint(network_service):
 
     @blueprint.patch("/api/network/devices/<target_id>")
     def update_network_device(target_id):
-        if not _is_local_request():
+        if not is_local_request():
             return _local_only_error()
-        payload = _json_object()
+        payload = json_object()
         if payload[1] is not None:
             return payload[1]
         try:
@@ -56,27 +56,13 @@ def create_network_blueprint(network_service):
 
     @blueprint.delete("/api/network/devices/<target_id>")
     def delete_network_device(target_id):
-        if not _is_local_request():
+        if not is_local_request():
             return _local_only_error()
         if not network_service.delete_device(target_id):
             return jsonify({"error": "Network device not found"}), 404
         return jsonify({"deleted": True})
 
     return blueprint
-
-
-def _json_object():
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return None, (jsonify({"error": "Request body must be a JSON object"}), 400)
-    return payload, None
-
-
-def _is_local_request():
-    try:
-        return ipaddress.ip_address(request.remote_addr).is_loopback
-    except (TypeError, ValueError):
-        return False
 
 
 def _local_only_error():

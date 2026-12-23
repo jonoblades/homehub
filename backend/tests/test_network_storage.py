@@ -14,8 +14,19 @@ def repository(tmp_path):
     return NetworkRepository(database)
 
 
-def test_migration_reruns_preserve_existing_data(repository, tmp_path):
-    database = repository.database
+def test_migration_reruns_preserve_existing_data(tmp_path):
+    database = Database(tmp_path / "network.sqlite3")
+    migration_directory = tmp_path / "previous-migrations"
+    migration_directory.mkdir()
+    copy_migrations(
+        migration_directory,
+        "001_initial_network.sql",
+        "002_mac_address_resolution.sql",
+        "003_learned_mac_address.sql",
+        "004_device_check_definitions.sql",
+    )
+    run_migrations(database, migration_directory)
+    repository = NetworkRepository(database)
     target = repository.create_target(
         name="Router",
         kind="device",
@@ -33,7 +44,7 @@ def test_migration_reruns_preserve_existing_data(repository, tmp_path):
         versions = connection.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
         ).fetchall()
-    assert [row["version"] for row in versions] == [1, 2, 3, 4]
+    assert [row["version"] for row in versions] == [1, 2, 3, 4, 5, 6]
 
 
 def copy_migrations(directory, *names):

@@ -55,6 +55,34 @@ export class BaseWidget extends HTMLElement {
 
   async refresh() {}
 
+  async refreshCachedData(load) {
+    if (!this._connected) return;
+    this.cancelPendingRequest();
+    const controller = new AbortController();
+    this._requestController = controller;
+    if (this.data === null) {
+      this.loading = true;
+      this.error = null;
+      this.render();
+    }
+
+    try {
+      const data = await load(controller.signal);
+      if (controller.signal.aborted) return;
+      this.data = data;
+      this.error = null;
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      this.error = error;
+    } finally {
+      if (this._requestController === controller) {
+        this._requestController = null;
+        this.loading = false;
+        this.render();
+      }
+    }
+  }
+
   renderLoading() {
     return '<div class="widget-state" role="status">Loading system status...</div>';
   }

@@ -21,7 +21,7 @@ def api(tmp_path):
         repository,
         clock=lambda: datetime(2026, 12, 23, 13, 0, tzinfo=timezone.utc),
     )
-    return create_app(network_service=service).test_client(), repository
+    return create_app(network_service=service, database=database).test_client(), repository
 
 
 def valid_payload(**changes):
