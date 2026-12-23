@@ -23,7 +23,7 @@ class DashboardView extends HTMLElement {
 
     this.innerHTML = `<section class="view">
       <h1>Dashboard</h1>
-      <div class="widget-grid">${widgets}</div>
+      <div class="widget-grid widget-grid--masonry">${widgets}</div>
     </section>`;
   }
 }

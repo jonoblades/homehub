@@ -109,7 +109,7 @@ class WeatherSettingsForm extends BaseWidget {
         Using the default location coordinates.</p>
       <form>
         <div class="management-fields">
-          <label>Location name
+          <label class="weather-location-field">Location name
             <input name="displayName" required maxlength="100" value="${this.escapeHtml(settings.displayName)}">
           </label>
           <label>Latitude

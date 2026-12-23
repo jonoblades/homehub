@@ -16,6 +16,8 @@ The frontend is served without a build step. It uses ES modules and native custo
 - `services/`: shared HTTP access and domain services.
 - `styles/`: global, layout and theme styles.
 
+The visual theme uses warm paper and dark slate backgrounds with navy headings and teal accents. It follows the browser's color preference and uses locally available fonts; no external assets are needed for the theme.
+
 ## System metrics data flow
 
 Browser widgets call `SystemService`, which delegates HTTP access to `apiClient`. The Flask system blueprint passes the request to `SystemService`, which normalizes values and calls `SystemMetricsProvider`.
@@ -48,6 +50,10 @@ widgetRegistry.register({
 The dashboard uses a static list of widget types. Unknown types are rendered as a recoverable error. The custom element must be loaded before it is used. A future widget should extend `BaseWidget`, use a service for data access and be registered independently.
 
 The default dashboard contains Date and Time, Weather, System Status, Internet Status, Network Devices and News widgets. The network widgets use `NetworkService` and the shared API client to read cached backend observations; they never run checks or trigger MAC discovery. They poll independently every 60 seconds. Each widget cancels its request and timer when disconnected, so route changes do not leave background polling behind. A failed refresh is shown as an error, and previously retrieved observations are explicitly labelled as stale.
+
+Dashboard cards keep their natural heights in responsive, balanced CSS columns. Widgets read top-to-bottom within each column, preserving their document and keyboard order. At 720px and below the dashboard uses a single stack; the standalone System view keeps its existing layout.
+
+Widget detail rows move the value below its label when they cannot fit side by side. Settings fields wrap to new rows without overlapping, and field help stays below its control.
 
 ## Routing
 

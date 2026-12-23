@@ -21,10 +21,14 @@ app-shell {
 }
 
 .brand {
+  padding: var(--space-2) var(--space-3);
+  border-end-end-radius: var(--radius-lg);
+  background: var(--color-heading);
+  color: var(--color-background);
   font-size: var(--font-lg);
-  font-weight: 700;
+  font-weight: 900;
+  letter-spacing: 0.045em;
   text-decoration: none;
-  color: var(--color-primary);
 }
 
 .header-title {
@@ -36,7 +40,7 @@ app-shell {
 .nav-toggle {
   display: none;
   min-height: 2.5rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
@@ -58,6 +62,7 @@ app-shell {
   display: block;
   padding: 0.65rem var(--space-3);
   border-radius: var(--radius-sm);
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -65,6 +70,12 @@ app-shell {
 .app-sidebar a.is-active {
   background: var(--color-primary-soft);
   color: var(--color-primary);
+}
+
+.app-sidebar a.is-active {
+  font-weight: 700;
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.15em;
 }
 
 .app-main {
@@ -92,7 +103,9 @@ app-shell {
 
 .view h1 {
   margin: 0 0 var(--space-5);
-  font-size: var(--font-xl);
+  font-size: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.045em;
 }
 
 .widget-grid {
@@ -105,12 +118,16 @@ app-shell {
   grid-template-columns: minmax(0, 28rem);
 }
 
+.widget-card,
+.management-panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  border-end-end-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
 .widget-card {
   min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
 }
 
 .widget {
@@ -219,7 +236,16 @@ app-shell {
 }
 
 weather-settings-form .management-fields {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+}
+
+weather-settings-form .management-fields > label {
+  flex: 1 1 10rem;
+}
+
+weather-settings-form .management-fields > .weather-location-field {
+  flex-basis: 16rem;
 }
 
 weather-settings-form [data-weather-status]:empty {
@@ -264,13 +290,10 @@ weather-settings-form [data-weather-status]:empty {
 }
 
 .network-details > div {
-  display: grid;
-  grid-template-columns: minmax(8rem, auto) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-.weather-details > div {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
 }
 
 .network-details dt {
@@ -278,10 +301,9 @@ weather-settings-form [data-weather-status]:empty {
 }
 
 .network-details dd {
-  min-width: 0;
+  max-width: 100%;
   margin: 0;
   overflow-wrap: anywhere;
-  text-align: right;
 }
 
 .network-component-list,
@@ -300,6 +322,7 @@ weather-settings-form [data-weather-status]:empty {
   gap: var(--space-2);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
 }
 
 .network-component-list time {
@@ -313,6 +336,7 @@ weather-settings-form [data-weather-status]:empty {
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
 }
 
 .network-device-widget-heading {
@@ -325,10 +349,6 @@ weather-settings-form [data-weather-status]:empty {
 
 .network-device-widget-heading .network-status {
   margin: 0;
-}
-
-.network-device-widget-item > p {
-  overflow-wrap: anywhere;
 }
 
 .device-resolution {
@@ -404,6 +424,7 @@ weather-settings-form [data-weather-status]:empty {
 .widget-state--error,
 .inline-error {
   color: var(--color-error);
+  overflow-wrap: anywhere;
 }
 
 .widget-state--error {
@@ -422,7 +443,7 @@ weather-settings-form [data-weather-status]:empty {
 .retry-button,
 .widget-state button {
   min-height: 2.5rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
@@ -439,9 +460,6 @@ weather-settings-form [data-weather-status]:empty {
 .management-panel {
   margin-top: var(--space-5);
   padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
 }
 
 .management-panel h2 {
@@ -466,7 +484,7 @@ weather-settings-form [data-weather-status]:empty {
   min-height: 2.75rem;
   max-width: 100%;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
@@ -475,8 +493,15 @@ weather-settings-form [data-weather-status]:empty {
 
 .management-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: start;
   gap: var(--space-4);
+}
+
+.management-panel input:not([type="checkbox"]),
+.management-panel select {
+  min-width: 0;
+  width: 100%;
 }
 
 .field-help {
@@ -511,6 +536,14 @@ weather-settings-form [data-weather-status]:empty {
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-surface);
+}
+
+.nav-toggle:hover,
+.retry-button:hover,
+.widget-state button:hover,
+.management-actions button:not(.primary-button):enabled:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .device-list {
@@ -616,5 +649,21 @@ weather-settings-form [data-weather-status]:empty {
   .app-header {
     gap: var(--space-2);
     padding: 0 var(--space-3);
+  }
+}
+
+@media (width > 720px) {
+  .widget-grid--masonry {
+    display: block;
+    column-width: 18rem;
+  }
+
+  .widget-grid--masonry > * {
+    break-inside: avoid;
+    margin: 0 0 var(--space-4);
+  }
+
+  .widget-grid--masonry > :last-child {
+    margin-bottom: 0;
   }
 }

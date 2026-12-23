@@ -75,7 +75,7 @@ class WeatherWidget extends BaseWidget {
         <strong>${this._measurement(current.temperature, temperatureUnit)}</strong>
         <span>${this.escapeHtml(current.description ?? "Conditions unavailable")}</span>
       </p>
-      <dl class="network-details weather-details">
+      <dl class="network-details">
         <div><dt>Wind</dt><dd>${this._measurement(current.windSpeed, units.windSpeed)}</dd></div>
         <div><dt>Precipitation</dt><dd>${this._measurement(current.precipitation, units.precipitation)}</dd></div>
       </dl>
