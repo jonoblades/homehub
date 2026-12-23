@@ -1,11 +1,8 @@
 from pathlib import Path
 
-from flask import Flask, send_from_directory
-
 
 def create_app(system_service=None, network_service=None, *, database=None):
-    frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
-    app = Flask(__name__)
+    from flask import Flask, send_from_directory
 
     from app.api.health import health_bp
     from app.api.network import create_network_blueprint
@@ -20,6 +17,8 @@ def create_app(system_service=None, network_service=None, *, database=None):
     from app.storage.provider_cache_repository import ProviderCacheRepository
     from app.storage.weather_settings_repository import WeatherSettingsRepository
 
+    frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+    app = Flask(__name__)
     app.register_blueprint(health_bp)
     app.register_blueprint(create_system_blueprint(system_service or SystemService()))
     if database is None:

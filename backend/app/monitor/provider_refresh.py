@@ -1,15 +1,52 @@
 import json
 import logging
+import sqlite3
+import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from app.providers.external import MAX_RESPONSE_BYTES, ExternalProvider, ProviderError
 from app.providers.http_transport import fetch_http
+from app.providers.open_meteo import OpenMeteoProvider
+from app.providers.rss import RssProvider
 from app.storage.database import utc_timestamp
 from app.storage.provider_cache_repository import ProviderCacheRepository
 
 
 logger = logging.getLogger(__name__)
+HOUSEHOLD_SCAN_SECONDS = 60
+
+
+class HouseholdRefresh:
+    """Scan persisted schedules at low frequency, attempting at most one job per pass."""
+
+    def __init__(self, refresher, weather_settings, feeds, monotonic=time.monotonic):
+        self.refresher = refresher
+        self.monotonic = monotonic
+        self._jobs = (
+            lambda: OpenMeteoProvider(weather_settings.get_settings()),
+            *(partial(RssProvider, feed) for feed in feeds),
+        )
+        self._pending = deque()
+        self._next_scan = float("-inf")
+
+    def run_once(self, stop_event=None):
+        if not self._pending:
+            now = self.monotonic()
+            if now < self._next_scan:
+                return
+            self._next_scan = now + HOUSEHOLD_SCAN_SECONDS
+            self._pending.extend(self._jobs)
+
+        while self._pending and (stop_event is None or not stop_event.is_set()):
+            make_provider = self._pending.popleft()
+            try:
+                if self.refresher.refresh_if_due(make_provider()):
+                    return
+            except sqlite3.Error:
+                logger.exception("Could not read or persist a household provider refresh")
+                return
 
 
 class ProviderRefresher:

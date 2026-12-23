@@ -1,4 +1,5 @@
 import argparse
+from fcntl import LOCK_EX, LOCK_NB, flock
 import ipaddress
 import logging
 from pathlib import Path
@@ -23,8 +24,12 @@ from app.monitor.checks import (
     CheckResult,
     run_check,
 )
+from app.monitor.provider_refresh import HouseholdRefresh, ProviderRefresher
+from app.providers.rss import FeedConfigError, load_news_feeds
 from app.storage.database import Database, run_migrations, utc_timestamp
 from app.storage.network_repository import NetworkRepository
+from app.storage.provider_cache_repository import ProviderCacheRepository
+from app.storage.weather_settings_repository import WeatherSettingsRepository
 
 
 logger = logging.getLogger(__name__)
@@ -75,6 +80,7 @@ class MonitorWorker:
         discovery_retry_seconds=DEFAULT_DISCOVERY_RETRY_SECONDS,
         discovery_failure_threshold=DEFAULT_DISCOVERY_FAILURE_THRESHOLD,
         discovery_timeout_seconds=DEFAULT_DISCOVERY_TIMEOUT_SECONDS,
+        household_refresh=None,
     ):
         if not 0 < poll_interval_seconds < float("inf"):
             raise ValueError("poll_interval_seconds must be greater than zero")
@@ -103,6 +109,7 @@ class MonitorWorker:
         self.discovery_interval_seconds = discovery_interval_seconds
         self.discovery_retry_seconds = discovery_retry_seconds
         self.discovery_failure_threshold = discovery_failure_threshold
+        self.household_refresh = household_refresh
         self._next_due = {}
         self._intervals = {}
         self._next_resolution_due = {}
@@ -353,6 +360,11 @@ class MonitorWorker:
                 self.run_once()
             except Exception:
                 logger.exception("Monitoring worker iteration failed")
+            if self.household_refresh is not None and not stop_event.is_set():
+                try:
+                    self.household_refresh.run_once(stop_event)
+                except Exception:
+                    logger.exception("Household refresh iteration failed unexpectedly")
             stop_event.wait(self.poll_interval_seconds)
 
 
@@ -422,28 +434,48 @@ def main(argv=None):
             f"{MAX_DISCOVERY_TIMEOUT_SECONDS} seconds"
         )
 
-    database = Database(args.database)
-    run_migrations(database)
+    database_path = args.database.resolve()
+    database = Database(database_path)
     repository = NetworkRepository(database)
     if args.initialize_defaults:
+        run_migrations(database)
         initialize_default_targets(repository)
         return 0
 
-    stop_event = Event()
+    try:
+        feeds = load_news_feeds()
+    except FeedConfigError as error:
+        logger.error("%s; continuing the worker without news feeds", error)
+        feeds = ()
+    household_refresh = HouseholdRefresh(
+        ProviderRefresher(ProviderCacheRepository(database)),
+        WeatherSettingsRepository(database),
+        feeds,
+    )
 
+    stop_event = Event()
     def request_shutdown(_signum, _frame):
         stop_event.set()
 
     signal.signal(signal.SIGINT, request_shutdown)
     signal.signal(signal.SIGTERM, request_shutdown)
-    MonitorWorker(
-        repository,
-        poll_interval_seconds=args.poll_interval,
-        discovery_interval_seconds=args.discovery_interval,
-        discovery_retry_seconds=args.discovery_retry,
-        discovery_failure_threshold=args.discovery_failure_threshold,
-        discovery_timeout_seconds=args.discovery_timeout,
-    ).run_forever(stop_event)
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = database_path.with_name(database_path.name + ".worker.lock")
+    with lock_path.open("a") as lock:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            parser.error(f"a monitor worker is already running for {database_path}")
+        run_migrations(database)
+        MonitorWorker(
+            repository,
+            poll_interval_seconds=args.poll_interval,
+            discovery_interval_seconds=args.discovery_interval,
+            discovery_retry_seconds=args.discovery_retry,
+            discovery_failure_threshold=args.discovery_failure_threshold,
+            discovery_timeout_seconds=args.discovery_timeout,
+            household_refresh=household_refresh,
+        ).run_forever(stop_event)
     return 0
 
 

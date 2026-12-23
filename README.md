@@ -104,15 +104,17 @@ The frontend uses vanilla JavaScript, ES modules and native Web Components. It r
 
 The dashboard's **Date and Time** widget uses the browser clock and locale. It defaults to `Europe/London` (including daylight-saving changes), and keeps running if the network drops after the page loads. To configure a standalone instance, set its `time-zone` attribute, for example `<clock-widget time-zone="Asia/Tokyo"></clock-widget>`. There is no clock settings screen or server-side configuration.
 
-The **Weather** widget displays the last cached Open-Meteo data with a stale label when it expires. Change the location, time zone, or Celsius/Fahrenheit under **Settings → Weather settings** from localhost. Saving does not fetch weather; changes take effect after the next successful refresh. Automatic weather refresh is not wired up yet, so a new installation shows a waiting message until the cache is populated.
+The **Weather** widget displays the last cached Open-Meteo data with a stale label when it expires. Start the independent worker to populate an empty cache; starting Flask alone will leave the widget waiting. The worker refreshes weather about every 30 minutes while online and backs off on errors. Change the location, time zone, or Celsius/Fahrenheit under **Settings → Weather settings** from localhost. Saving does not fetch weather; changes take effect after the next successful refresh.
 
-The **News** widget is opt-in. Set `HOMEHUB_NEWS_FEEDS` before starting Flask to configure up to three public RSS or Atom feeds. No feeds are enabled by default. For example:
+The **News** widget is opt-in. Set the same `HOMEHUB_NEWS_FEEDS` in the Flask and worker environments before starting or restarting both processes. Configure up to three public RSS or Atom feeds; none are enabled by default. For example:
 
 ```bash
 export HOMEHUB_NEWS_FEEDS='[{"name":"Environment Agency (GOV.UK)","url":"https://www.gov.uk/government/organisations/environment-agency.atom","attribution":"Contains public sector information licensed under the Open Government Licence v3.0.","licenseUrl":"https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"}]'
 ```
 
-Use feeds whose terms permit displaying and caching headlines, and include any required attribution. The widget only reads the local cache. Automatic news refresh, like weather refresh, is pending worker integration in Phase H.
+Use feeds whose terms permit displaying and caching headlines, and include any required attribution. The worker refreshes each feed about every 30 minutes while online; the widget only reads the local cache.
+
+Run one worker per SQLite database. A second worker for the same database exits rather than duplicating upstream requests. Leave the adjacent `.worker.lock` file in place while the worker is running; the operating system releases the lock on exit.
 
 Glasgow Warriors fixtures and recent results are deferred for 0.3. See the [provider feasibility findings](docs/backlog/0.3-household-information.md#inf-007-rugby-fixture-provider-feasibility-and-widget).
 

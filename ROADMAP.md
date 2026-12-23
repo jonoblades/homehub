@@ -158,24 +158,24 @@ The Pi 1 Model B has an ARMv6 single-core CPU, limited RAM (256 or 512 MB depend
 
 ### Tasks
 
-- [ ] Define provider interface, refresh policy, cache metadata and error contract.
-- [ ] Implement weather provider (candidate: Open-Meteo); verify terms and API requirements.
-- [ ] Support location coordinates, units and forecast days.
-- [ ] Add RSS feed fetch/parsing with size and timeout limits.
-- [ ] Investigate reliable, permitted rugby fixture/results source before committing.
-- [ ] Build clock, weather, RSS and optional fixtures widgets.
-- [ ] Show last-updated time and cached/stale state.
-- [ ] Test provider timeouts, malformed responses and no-internet behavior.
+- [x] Define provider interface, refresh policy, cache metadata and error contract.
+- [x] Implement the Open-Meteo weather provider and verify its terms and API requirements.
+- [x] Support location coordinates, units and forecast days.
+- [x] Add RSS feed fetch/parsing with size and timeout limits.
+- [x] Investigate a permitted rugby fixtures/results source; defer both features for 0.3.
+- [x] Build clock, weather and opt-in RSS widgets.
+- [x] Show last-updated time and cached/stale state.
+- [x] Test provider timeouts, malformed responses and no-internet behavior.
 
 ### Acceptance criteria
 
-- [ ] External data refreshes on schedule, not on every page view.
-- [ ] Cached information remains visible during provider outages.
-- [ ] Location settings persist.
-- [ ] One failed provider does not break unrelated widgets.
-- [ ] Rugby integration may be deferred if a suitable source is unavailable.
+- [x] External data refreshes on schedule, not on every page view.
+- [x] Cached information remains visible during provider outages.
+- [x] Location settings persist.
+- [x] One failed provider does not break unrelated widgets.
+- [x] Rugby integration is deferred because no suitable source was verified.
 
-**Deliverable:** Household information dashboard.
+**Deliverable:** Household information dashboard, verified in WSL2. Raspberry Pi ARMv6 deployment remains unverified. See the [0.3 verification record](docs/backlog/0.3-household-information.md#inf-008-scheduling-resilience-integration-and-documentation).
 
 ---
 
