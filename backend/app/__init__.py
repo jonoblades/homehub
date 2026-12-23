@@ -1,11 +1,44 @@
-from flask import Flask
+from pathlib import Path
+
+from flask import Flask, send_from_directory
 
 
-def create_app():
+def create_app(system_service=None, network_service=None):
+    frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
     app = Flask(__name__)
 
     from app.api.health import health_bp
+    from app.api.network import create_network_blueprint
+    from app.api.system import create_system_blueprint
+    from app.services.network_service import NetworkService
+    from app.services.system_service import SystemService
+    from app.storage.database import Database, run_migrations
+    from app.storage.network_repository import NetworkRepository
 
     app.register_blueprint(health_bp)
+    app.register_blueprint(create_system_blueprint(system_service or SystemService()))
+    if network_service is None:
+        database_path = Path(__file__).resolve().parents[1] / "instance" / "homehub.sqlite3"
+        database = Database(database_path)
+        run_migrations(database)
+        network_service = NetworkService(NetworkRepository(database))
+    app.register_blueprint(create_network_blueprint(network_service))
+
+    @app.get("/")
+    @app.get("/system")
+    @app.get("/settings")
+    def frontend_routes():
+        return send_from_directory(frontend_dir, "index.html")
+
+    @app.get("/<path:asset_path>")
+    def frontend_assets(asset_path):
+        static_asset = frontend_dir / asset_path
+        if static_asset.is_file():
+            return send_from_directory(frontend_dir, asset_path)
+        return send_from_directory(frontend_dir, "index.html"), 404
+
+    @app.get("/api/<path:api_path>")
+    def unknown_api(api_path):
+        return {"error": "API endpoint not found"}, 404
 
     return app

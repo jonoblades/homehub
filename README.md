@@ -2,12 +2,12 @@
 
 A lightweight, self-hosted household dashboard for a **Raspberry Pi 1 Model B**. HomeHub brings together system health, network monitoring and useful household information in a responsive web interface.
 
-> **Status: Planning / pre-implementation.** Features and commands described as planned are not yet implemented. Hardware and software compatibility must be verified on the actual Pi before development begins.
+> **Status: Release 0.1 implementation substantially complete locally; 0.2 network monitoring and localhost-only device management are implemented in WSL.** Raspberry Pi hardware compatibility and deployment remain deferred.
 
 ## What HomeHub will do
 
 - Display Raspberry Pi uptime, CPU and memory information.
-- Monitor internet connectivity and the availability of selected devices.
+- Monitor internet connectivity and the availability of selected devices, learning each device's MAC address from its IP so monitoring follows DHCP address changes.
 - Show cached household information such as weather, RSS news and potentially rugby fixtures.
 - Offer configurable widgets, historical monitoring and alerts in later releases.
 - Continue collecting data when no browser is open and remain useful during external service outages.
@@ -65,16 +65,44 @@ Target hardware:
 
 **Before installing:** Confirm the Pi boots, determine its RAM and OS version, check SD card health, and verify that a security-maintainable ARMv6-compatible OS plus Python/Flask dependencies are available. Do not assume the latest Raspberry Pi OS or Python packages support this board.
 
-## Getting started (planned)
+## Getting started
 
-Installation and deployment commands will be added once the hardware feasibility gate is passed in release 0.1. Until then:
+Create and activate a virtual environment, install the development dependencies, and start the local application:
 
-1. Work through **FND-001** in the [0.1 backlog](docs/backlog/0.1-foundation.md).
-2. Record the verified OS, Python version and dependency constraints.
-3. Implement the first vertical slice: Linux system metrics → API → Web Component.
-4. Deploy it to the Pi and verify that it restarts after reboot.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements-dev.txt
+```
 
-Avoid publishing a placeholder installation command that has not been tested on the target hardware.
+Start Flask in one terminal:
+
+```bash
+cd backend
+python run.py
+```
+
+In a second terminal, activate the same virtual environment and start the independent monitor worker:
+
+```bash
+source .venv/bin/activate
+cd backend
+python -m app.monitor.worker --initialize-defaults
+python -m app.monitor.worker
+```
+
+Open `http://127.0.0.1:5000/`. The dashboard reads cached observations from Flask; closing the browser or stopping Flask does not stop the worker. The health, system and network endpoints are available at `/api/health`, `/api/system/status`, `/api/network/status` and `/api/network/devices`.
+
+Run backend tests:
+
+```bash
+cd backend
+../.venv/bin/python -m pytest -q
+```
+
+The frontend uses vanilla JavaScript, ES modules and native Web Components. It requires no Node.js build or package dependencies.
+
+Phase 0.2 was smoke-tested in WSL using separate Flask and worker processes, an isolated SQLite database and a local HTTP target. Simulated target stop/restart produced persisted offline/recovery transitions; this does not verify upstream internet outages, physical-LAN MAC discovery, Raspberry Pi compatibility or systemd deployment.
 
 ## Proposed repository structure
 
@@ -98,7 +126,7 @@ homehub/
 └── README.md
 ```
 
-Directories are proposed and will be created as the implementation progresses.
+The frontend and backend directories contain the initial implementation. Deployment and production packaging remain deferred until the target hardware is available.
 
 ## Development conventions (proposed)
 
@@ -112,7 +140,7 @@ Directories are proposed and will be created as the implementation progresses.
 
 ## Current limitations
 
-HomeHub is not yet implemented. API endpoints, deployment scripts, authentication and widgets are planned interfaces, not working features. Compatibility of Flask and other dependencies on the original ARMv6 board is an open decision. Weather and sports providers also require validation before integration.
+Device-management mutations are unauthenticated and restricted to localhost for development; do not expose them to untrusted users or networks. Device MAC learning reads the local neighbour table passively and has only been verified with mocked data in WSL. Raspberry Pi compatibility and deployment, historical charts, notifications and weather/sports providers remain unverified or unimplemented.
 
 ## Project documents
 
